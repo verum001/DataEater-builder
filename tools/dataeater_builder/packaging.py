@@ -1030,6 +1030,8 @@ class SourceRecord:
     license: str = "unknown"
     original_path: str = ""
     preparation_quality: dict = field(default_factory=dict)
+    hierarchy: dict = field(default_factory=dict)
+    hierarchy_origin: str = "legacy"
 
 
 @dataclass
@@ -1084,6 +1086,7 @@ def render_sources(sources: List[SourceRecord]) -> str:
             "license": source.license,
             "year": source.year,
             **({"preparation_quality": source.preparation_quality} if source.preparation_quality else {}),
+            **({"hierarchy": source.hierarchy} if source.hierarchy else {}),
         }
         for source in sources
     ]
@@ -1098,6 +1101,7 @@ def render_chunks(chunks: List[Chunk]) -> str:
             "source_id": chunk.source_id,
             "section": chunk.section,
             "page": chunk.page_start,
+            "page_end": chunk.page_end,
             "lang": "en",
             "text": chunk.text,
             "search_context": chunk.search_context,
@@ -1141,6 +1145,8 @@ def write_database(build: DatabaseBuild, output_path: str) -> BuildReport:
     """Write the build out as a `.dataeater` file."""
     require_database_id(build.database_id)
     build.finalise()
+    from .hierarchy import attach
+    attach(build)
 
     if build.excluded_quality and build.sources:
         build.sources[0].preparation_quality['excluded_documents'] = build.excluded_quality
@@ -1206,6 +1212,8 @@ def verify_database(path: str) -> List[str]:
             raise ValueError("The manifest counts do not match the database contents.")
         if len(sources) > 10000 or len(chunks) > 100000:
             raise ValueError("Too many sources or passages.")
+        from .hierarchy import Index
+        Index(sources, chunks)
         return []
     except (ValueError, KeyError, TypeError, AttributeError, OSError, zipfile.BadZipFile, RuntimeError) as problem:
         return ["Database verification failed: " + str(problem)]
