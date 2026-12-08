@@ -113,6 +113,7 @@ def command_build(arguments: argparse.Namespace) -> int:
                 language=arguments.language,
                 license=arguments.license,
                 original_path=os.path.abspath(path),
+                hierarchy_origin="bookmark" if path.lower().endswith('.pdf') and any(p.section_paths or p.default_section_path for p in document.pages) else "legacy",
             )
         )
 
